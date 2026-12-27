@@ -400,6 +400,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         } finally {
             connection.endBatchEdit()
         }
+        connection.setSelection(connection.expectedSelectionEnd, connection.expectedSelectionEnd)
     }
 
     private fun scheduleT9CompositionTimeout() {
