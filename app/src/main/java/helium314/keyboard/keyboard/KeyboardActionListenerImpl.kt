@@ -193,6 +193,14 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             }
             return true
         }
+        if (keyEvent.keyCode == KeyEvent.KEYCODE_POUND &&
+            keyEvent.metaState == 0 && isKeypadInputEnabled(currentSettings)) {
+            finishT9Composition()
+            resetT9DecoderState()
+            insertT9Space(keyEvent, currentSettings)
+            t9PressedKeys.add(keyIdentifier(keyEvent))
+            return true
+        }
         if (isKeypadInputEnabled(currentSettings) &&
             inputLogic.keypadInputMode == T9InputMode.NUMERIC &&
             T9MultiTapDecoder.isT9KeyCode(keyEvent.keyCode, keyEvent.metaState)) {
@@ -492,6 +500,15 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (inputLogic.keypadCaseMode != T9CaseMode.SHIFT) return
         inputLogic.setKeypadCaseMode(T9CaseMode.OFF)
         latinIME.updateKeypadModeIndicator()
+    }
+
+    private fun insertT9Space(keyEvent: KeyEvent, settingsValues: SettingsValues) {
+        val event = Event.createHardwareKeypressEvent(
+            ' '.code, keyEvent.keyCode, 0, null, keyEvent.repeatCount > 0
+        )
+        inputLogic.onCodeInput(
+            settingsValues, event, keyboardSwitcher.keyboardCapsMode, latinIME.mHandler
+        )
     }
 
     private fun insertT9Digit(keyEvent: KeyEvent, settingsValues: SettingsValues) {

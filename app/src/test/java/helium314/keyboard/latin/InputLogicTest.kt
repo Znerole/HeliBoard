@@ -174,6 +174,24 @@ class InputLogicTest {
         assertEquals("123", latinIME.getKeypadModeLabel())
     }
 
+    @Test fun t9PoundInsertsSpace() {
+        setText("")
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }
+        setText("")
+
+        pressHardwareKey(KeyEvent.KEYCODE_POUND, 100)
+        assertEquals(" ", text)
+
+        longPressHardwareKey(KeyEvent.KEYCODE_STAR, 200)
+        pressHardwareKey(KeyEvent.KEYCODE_2, 300)
+        assertEquals(" a", text)
+
+        pressHardwareKey(KeyEvent.KEYCODE_POUND, 400)
+        assertEquals(" a ", text)
+        assertEquals("", composingText)
+        assertEquals("MULTI", latinIME.getKeypadModeLabel())
+    }
+
     @Test fun t9InputTypePolicy() {
         latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }
         val textVariations = listOf(
