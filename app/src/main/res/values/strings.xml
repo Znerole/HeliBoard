@@ -607,10 +607,16 @@ language, hence "No language". -->
     <string name="prefs_enable_emoji_alt_physical_key_summary">Physical Alt key shows the emoji palette</string>
     <!-- Title of the setting for enabling hardware keyboard support -->
     <string name="prefs_enable_hardware_keyboard">Hardware keyboard support</string>
-    <!-- Title of the setting for multi-tap input on numeric hardware keyboards -->
-    <string name="prefs_enable_t9_multi_tap">Numeric keypad multi-tap</string>
-    <!-- Description of the setting for multi-tap input on numeric hardware keyboards -->
-    <string name="prefs_enable_t9_multi_tap_summary">Repeated numeric key presses cycle through digits and letters</string>
+    <!-- Title of the setting for input modes on numeric hardware keyboards -->
+    <string name="prefs_enable_t9_multi_tap">Numeric keypad input modes</string>
+    <!-- Description of the setting for input modes on numeric hardware keyboards -->
+    <string name="prefs_enable_t9_multi_tap_summary">Long-press * to switch between Numeric and Multi-tap</string>
+    <!-- Label for the Numeric keypad input mode -->
+    <string name="keypad_mode_numeric">123</string>
+    <!-- Label for the Multi-tap keypad input mode -->
+    <string name="keypad_mode_multi_tap">MULTI</string>
+    <!-- Accessibility description for the keypad input mode indicator -->
+    <string name="keypad_mode_indicator_description">Numeric keypad input mode</string>
     <!-- Title of the button to revert to the default value of the device in the settings dialog. Preferably 10 characters or less. -->
     <string name="button_default">Default</string>
     <!-- Title of the setup wizard welcome screen. %s is the application name. -->

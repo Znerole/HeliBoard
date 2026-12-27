@@ -116,6 +116,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val toolbarContainer: View = findViewById(R.id.toolbar_container)
     private val pinnedKeys: ViewGroup = findViewById(R.id.pinned_keys)
     private val suggestionsStrip: ViewGroup = findViewById(R.id.suggestions_strip)
+    private val keypadModeIndicator: TextView = findViewById(R.id.keypad_mode_indicator)
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)
     private val incognitoIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.INCOGNITO.name, context)
     private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
@@ -223,6 +224,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         layoutDirection = newLayoutDirection
         suggestionsStrip.layoutDirection = newLayoutDirection
+    }
+
+    fun setKeypadModeLabel(label: String?) {
+        keypadModeIndicator.text = label.orEmpty()
+        keypadModeIndicator.isVisible = label != null
+        keypadModeIndicator.contentDescription = label?.let {
+            resources.getString(R.string.keypad_mode_indicator_description) + ": " + it
+        }
     }
 
     fun setToolbarVisibility(toolbarVisible: Boolean) {

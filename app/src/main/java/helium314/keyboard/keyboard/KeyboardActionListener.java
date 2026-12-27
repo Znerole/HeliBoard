@@ -48,6 +48,9 @@ public interface KeyboardActionListener {
     /** For handling hardware key presses. Returns whether the event was handled. */
     boolean onKeyUp(int keyCode, KeyEvent keyEvent);
 
+    /** For handling hardware key long presses. Returns whether the event was handled. */
+    boolean onKeyLongPress(int keyCode, KeyEvent keyEvent);
+
     /**
      * Send a key code to the listener.
      *
@@ -144,6 +147,8 @@ public interface KeyboardActionListener {
         public boolean onKeyDown(int keyCode, KeyEvent keyEvent) { return false; }
         @Override
         public boolean onKeyUp(int keyCode, KeyEvent keyEvent) { return false; }
+        @Override
+        public boolean onKeyLongPress(int keyCode, KeyEvent keyEvent) { return false; }
         @Override
         public void onCodeInput(int primaryCode, int x, int y, boolean isKeyRepeat) {}
         @Override

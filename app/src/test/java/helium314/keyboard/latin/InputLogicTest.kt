@@ -107,12 +107,43 @@ class InputLogicTest {
             assertTrue(latinIME.onKeyUp(keyCode, up))
         }
 
-        press(KeyEvent.KEYCODE_2, 0)
-        assertEquals("2", text)
+        fun longPressStar(eventTime: Long) {
+            val down = KeyEvent(0L, eventTime, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_STAR, 0)
+            assertTrue(latinIME.onKeyDown(KeyEvent.KEYCODE_STAR, down))
+            assertTrue(latinIME.onKeyLongPress(KeyEvent.KEYCODE_STAR, down))
+            val up = KeyEvent(0L, eventTime + 1, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_STAR, 0)
+            assertTrue(latinIME.onKeyUp(KeyEvent.KEYCODE_STAR, up))
+        }
+
+        assertEquals("123", latinIME.getKeypadModeLabel())
+        longPressStar(0)
+        assertEquals("MULTI", latinIME.getKeypadModeLabel())
+        assertEquals("", text)
+
         press(KeyEvent.KEYCODE_2, 100)
-        assertEquals("a", text)
+        assertEquals("2", text)
         press(KeyEvent.KEYCODE_2, 200)
+        assertEquals("a", text)
+        press(KeyEvent.KEYCODE_2, 300)
         assertEquals("b", text)
+
+        longPressStar(400)
+        assertEquals("123", latinIME.getKeypadModeLabel())
+        assertEquals("b", text)
+    }
+
+    @Test fun t9ShortStarInsertsLiteralStar() {
+        setText("")
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }
+        setText("")
+
+        val down = KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_STAR, 0)
+        assertTrue(latinIME.onKeyDown(KeyEvent.KEYCODE_STAR, down))
+        val up = KeyEvent(0L, 1L, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_STAR, 0)
+        assertTrue(latinIME.onKeyUp(KeyEvent.KEYCODE_STAR, up))
+
+        assertEquals("*", text)
+        assertEquals("123", latinIME.getKeypadModeLabel())
     }
 
     @Test fun delete() {

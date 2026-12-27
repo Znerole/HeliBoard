@@ -41,6 +41,18 @@
                 style="?attr/suggestionWordStyle">
             </LinearLayout>
         </HorizontalScrollView>
+        <TextView
+            android:id="@+id/keypad_mode_indicator"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_gravity="center_vertical"
+            android:gravity="center"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="@string/keypad_mode_numeric"
+            android:visibility="gone"
+            android:contentDescription="@string/keypad_mode_indicator_description"
+            style="?attr/suggestionWordStyle" />
         <!-- Provide audio and haptic feedback by ourselves based on the keyboard settings.
              We just need to ignore the system's audio and haptic feedback settings. -->
         <!-- todo: sth is fishy with that maxwidth

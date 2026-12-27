@@ -41,6 +41,7 @@ import helium314.keyboard.keyboard.internal.KeyboardIconsSet;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.event.InputTransaction;
+import helium314.keyboard.event.T9InputMode;
 import helium314.keyboard.keyboard.KeyboardId;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
 import helium314.keyboard.keyboard.KeyboardSwitcher;
@@ -522,6 +523,7 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.mSuggest.clearNextWordSuggestionsCache();
         mInputLogic.updateEmojiDictionary(locale);
         mStatsUtilsManager.onLoadSettings(this, currentSettingsValues);
+        updateKeypadModeIndicator();
     }
 
     private void refreshPersonalizationDictionarySession(SettingsValues currentSettingsValues) {
@@ -686,7 +688,29 @@ public class LatinIME extends InputMethodService implements
         if (hasSuggestionStripView()) {
             mSuggestionStripView.setRtl(mRichImm.getCurrentSubtype().isRtlSubtype());
             mSuggestionStripView.setListener(this, view);
+            updateKeypadModeIndicator();
         }
+    }
+
+    @Nullable
+    public String getKeypadModeLabel() {
+        final SettingsValues settingsValues = mSettings.getCurrent();
+        if (!settingsValues.mEnableT9MultiTap || !settingsValues.mInputAttributes.mIsGeneralTextInput)
+            return null;
+        return getString(mInputLogic.getKeypadInputMode() == T9InputMode.MULTI_TAP
+                ? R.string.keypad_mode_multi_tap : R.string.keypad_mode_numeric);
+    }
+
+    public void updateKeypadModeIndicator() {
+        if (mSuggestionStripView != null)
+            mSuggestionStripView.setKeypadModeLabel(getKeypadModeLabel());
+    }
+
+    public void onKeypadModeChanged() {
+        updateKeypadModeIndicator();
+        final String label = getKeypadModeLabel();
+        if (label != null)
+            mKeyboardSwitcher.showToast(label, true);
     }
 
     @Override
@@ -743,6 +767,7 @@ public class LatinIME extends InputMethodService implements
         mRichImm.onSubtypeChanged(subtype);
         mInputLogic.onSubtypeChanged(SubtypeLocaleUtils.getCombiningRulesExtraValue(subtype),
                 mSettings.getCurrent());
+        updateKeypadModeIndicator();
         loadKeyboard();
         if (hasSuggestionStripView()) {
             mSuggestionStripView.setRtl(mRichImm.getCurrentSubtype().isRtlSubtype());
@@ -849,6 +874,7 @@ public class LatinIME extends InputMethodService implements
             // We also tell the input logic about the combining rules for the current subtype, so
             // it can adjust its combiners if needed.
             mInputLogic.startInput(mRichImm.getCombiningRulesExtraValueOfCurrentSubtype(), currentSettingsValues);
+            updateKeypadModeIndicator();
 
             resetDictionaryFacilitatorIfNecessary();
 
@@ -1513,9 +1539,15 @@ public class LatinIME extends InputMethodService implements
         return super.onKeyUp(keyCode, keyEvent);
     }
 
-    // todo: onKeyDown and onKeyUp are the main events we are interested in. There are two more events
-    //  related to handling of hardware key events that we may want to implement in the future:
-    //  boolean onKeyLongPress(final int keyCode, final KeyEvent event);
+    @Override
+    public boolean onKeyLongPress(final int keyCode, final KeyEvent keyEvent) {
+        if (mKeyboardActionListener.onKeyLongPress(keyCode, keyEvent))
+            return true;
+        return super.onKeyLongPress(keyCode, keyEvent);
+    }
+
+    // todo: onKeyMultiple is another event related to handling of hardware key events
+    //  that we may want to implement in the future:
     //  boolean onKeyMultiple(final int keyCode, final int count, final KeyEvent event);
 
     public ClipboardHistoryManager getClipboardHistoryManager() {
