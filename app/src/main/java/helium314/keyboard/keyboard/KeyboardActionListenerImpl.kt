@@ -24,6 +24,7 @@ import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.InputPointers
+import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.common.WordBreakIterator
 import helium314.keyboard.latin.common.combiningRange
 import helium314.keyboard.latin.common.stepsToCharCount
@@ -47,6 +48,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     private val hardwareEventDecoders: SparseArray<HardwareEventDecoder> = SparseArray(1)
     private val t9MultiTapDecoders: SparseArray<T9MultiTapDecoder> = SparseArray(1)
     private val t9PressedKeys = mutableSetOf<Long>()
+    private var t9CompositionActive = false
+    private val t9TimeoutRunnable = Runnable { finishT9Composition() }
     private var modeKeyDownEvent: KeyEvent? = null
     private var modeKeyLongPressed = false
 
@@ -107,6 +110,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (keyEvent.keyCode != KeyEvent.KEYCODE_STAR || modeKeyDownEvent == null)
             return false
         modeKeyLongPressed = true
+        finishT9Composition()
         val currentSettings = settings.current
         if (isKeypadInputEnabled(currentSettings)) {
             inputLogic.setKeypadInputMode(inputLogic.keypadInputMode.next())
@@ -121,6 +125,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         val currentSettings = settings.current
         if (keyEvent.keyCode == KeyEvent.KEYCODE_STAR &&
             keyEvent.metaState == 0 && isKeypadInputEnabled(currentSettings)) {
+            finishT9Composition()
             if (keyEvent.repeatCount == 0) {
                 modeKeyDownEvent = keyEvent
                 modeKeyLongPressed = false
@@ -139,13 +144,10 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             val event = getT9MultiTapDecoder(keyEvent.deviceId).decodeHardwareKey(keyEvent)
             if (event.isHandled) {
                 t9PressedKeys.add(keyIdentifier(keyEvent))
-                inputLogic.onCodeInput(
-                    currentSettings, event,
-                    keyboardSwitcher.keyboardCapsMode,
-                    latinIME.mHandler
-                )
+                if (!event.isConsumed) onT9MultiTapEvent(event)
                 return true
             }
+            finishT9Composition()
         }
 
         if (!currentSettings.mEnableHardwareKeyboard)
@@ -357,9 +359,49 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun resetHardwareInputState() {
+        finishT9Composition()
         resetT9DecoderState()
         modeKeyDownEvent = null
         modeKeyLongPressed = false
+    }
+
+    private fun onT9MultiTapEvent(event: Event) {
+        val characterEvent = if (event.codePoint != Event.NOT_A_CODE_POINT) event else event.nextEvent
+        if (characterEvent == null) {
+            finishT9Composition()
+            return
+        }
+        val continuesSequence = event.nextEvent != null
+        if (!continuesSequence || !t9CompositionActive) {
+            finishT9Composition()
+            if (inputLogic.isComposingWord()) inputLogic.finishInput()
+        }
+        val text = StringUtils.newSingleCodePointString(characterEvent.codePoint)
+        connection.beginBatchEdit()
+        val success = try {
+            connection.setComposingText(text, 1)
+        } finally {
+            connection.endBatchEdit()
+        }
+        t9CompositionActive = success
+        if (success) scheduleT9CompositionTimeout()
+    }
+
+    private fun finishT9Composition() {
+        latinIME.mHandler.removeCallbacks(t9TimeoutRunnable)
+        if (!t9CompositionActive) return
+        t9CompositionActive = false
+        connection.beginBatchEdit()
+        try {
+            connection.finishComposingText()
+        } finally {
+            connection.endBatchEdit()
+        }
+    }
+
+    private fun scheduleT9CompositionTimeout() {
+        latinIME.mHandler.removeCallbacks(t9TimeoutRunnable)
+        latinIME.mHandler.postDelayed(t9TimeoutRunnable, T9MultiTapDecoder.DEFAULT_TIMEOUT_MS)
     }
 
     private fun resetT9DecoderState() {

@@ -222,6 +222,10 @@ public final class InputLogic {
         }
     }
 
+    public boolean isComposingWord() {
+        return mWordComposer.isComposingWord();
+    }
+
     /**
      * Clean up the input logic after input is finished.
      */

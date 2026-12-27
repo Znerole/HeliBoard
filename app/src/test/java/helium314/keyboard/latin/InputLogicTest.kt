@@ -122,14 +122,18 @@ class InputLogicTest {
 
         press(KeyEvent.KEYCODE_2, 100)
         assertEquals("2", text)
+        assertEquals("2", composingText)
         press(KeyEvent.KEYCODE_2, 200)
         assertEquals("a", text)
+        assertEquals("a", composingText)
         press(KeyEvent.KEYCODE_2, 300)
         assertEquals("b", text)
+        assertEquals("b", composingText)
 
         longPressStar(400)
         assertEquals("123", latinIME.getKeypadModeLabel())
         assertEquals("b", text)
+        assertEquals("", composingText)
     }
 
     @Test fun t9ShortStarInsertsLiteralStar() {
@@ -144,6 +148,56 @@ class InputLogicTest {
 
         assertEquals("*", text)
         assertEquals("123", latinIME.getKeypadModeLabel())
+    }
+
+    @Test fun t9CompositionLifecycle() {
+        setText("")
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }
+        setText("")
+
+        fun press(keyCode: Int, eventTime: Long) {
+            val down = KeyEvent(0L, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0)
+            assertTrue(latinIME.onKeyDown(keyCode, down))
+            val up = KeyEvent(0L, eventTime + 1, KeyEvent.ACTION_UP, keyCode, 0)
+            assertTrue(latinIME.onKeyUp(keyCode, up))
+        }
+
+        fun longPressStar() {
+            val down = KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_STAR, 0)
+            assertTrue(latinIME.onKeyDown(KeyEvent.KEYCODE_STAR, down))
+            assertTrue(latinIME.onKeyLongPress(KeyEvent.KEYCODE_STAR, down))
+            val up = KeyEvent(0L, 1L, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_STAR, 0)
+            assertTrue(latinIME.onKeyUp(KeyEvent.KEYCODE_STAR, up))
+        }
+
+        fun finishTimeouts() {
+            val callbacks = delayedMessages.mapNotNull { it.callback }
+            delayedMessages.clear()
+            assertTrue(callbacks.isNotEmpty())
+            callbacks.forEach { it.run() }
+        }
+
+        longPressStar()
+        press(KeyEvent.KEYCODE_1, 100)
+        assertEquals("1", text)
+        assertEquals("1", composingText)
+
+        press(KeyEvent.KEYCODE_1, 200)
+        assertEquals("11", text)
+        assertEquals("1", composingText)
+        finishTimeouts()
+        assertEquals("11", text)
+        assertEquals("", composingText)
+
+        press(KeyEvent.KEYCODE_2, 300)
+        assertEquals("112", text)
+        assertEquals("2", composingText)
+        finishTimeouts()
+        assertEquals("112", text)
+        assertEquals("", composingText)
+
+        input('x')
+        assertEquals("112x", text)
     }
 
     @Test fun delete() {
