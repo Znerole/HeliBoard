@@ -108,8 +108,8 @@ class Event private constructor(
             // through combination.
             INPUT_KEYPRESS,
             // A toggle event is triggered by a key that affects the previous character. An example would
-            // be a numeric key on a 10-key keyboard, which would toggle between 1 - a - b - c with
-            // repeated presses.
+            // be a numeric key on a 10-key keyboard, which cycles through letters before the digit
+            // with repeated presses.
             TOGGLE,
             // A mode event instructs the combiner to change modes. The canonical example would be the
             // hankaku/zenkaku key on a Japanese keyboard, or even the caps lock key on a qwerty keyboard

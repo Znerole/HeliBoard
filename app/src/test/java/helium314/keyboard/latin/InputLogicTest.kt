@@ -121,18 +121,21 @@ class InputLogicTest {
         assertEquals("", text)
 
         press(KeyEvent.KEYCODE_2, 100)
-        assertEquals("2", text)
-        assertEquals("2", composingText)
-        press(KeyEvent.KEYCODE_2, 200)
         assertEquals("a", text)
         assertEquals("a", composingText)
-        press(KeyEvent.KEYCODE_2, 300)
+        press(KeyEvent.KEYCODE_2, 200)
         assertEquals("b", text)
         assertEquals("b", composingText)
+        press(KeyEvent.KEYCODE_2, 300)
+        assertEquals("c", text)
+        assertEquals("c", composingText)
+        press(KeyEvent.KEYCODE_2, 400)
+        assertEquals("2", text)
+        assertEquals("2", composingText)
 
-        longPressStar(400)
+        longPressStar(500)
         assertEquals("123", latinIME.getKeypadModeLabel())
-        assertEquals("b", text)
+        assertEquals("2", text)
         assertEquals("", composingText)
     }
 
@@ -190,14 +193,14 @@ class InputLogicTest {
         assertEquals("", composingText)
 
         press(KeyEvent.KEYCODE_2, 300)
-        assertEquals("112", text)
-        assertEquals("2", composingText)
+        assertEquals("11a", text)
+        assertEquals("a", composingText)
         finishTimeouts()
-        assertEquals("112", text)
+        assertEquals("11a", text)
         assertEquals("", composingText)
 
         input('x')
-        assertEquals("112x", text)
+        assertEquals("11ax", text)
     }
 
     @Test fun delete() {

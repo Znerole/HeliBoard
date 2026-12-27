@@ -57,11 +57,13 @@ class InputTest {
         }
 
         input(KeyEvent.KEYCODE_2, 0)
-        assertEquals("2", ShadowInputMethodService.text)
-        input(KeyEvent.KEYCODE_2, 100)
         assertEquals("a", ShadowInputMethodService.text)
-        input(KeyEvent.KEYCODE_2, 200)
+        input(KeyEvent.KEYCODE_2, 100)
         assertEquals("b", ShadowInputMethodService.text)
+        input(KeyEvent.KEYCODE_2, 200)
+        assertEquals("c", ShadowInputMethodService.text)
+        input(KeyEvent.KEYCODE_2, 300)
+        assertEquals("2", ShadowInputMethodService.text)
     }
 
     @Test fun holdShift() {

@@ -92,19 +92,19 @@ class T9MultiTapDecoder(
             KeyEvent.META_FUNCTION_ON or KeyEvent.META_META_ON or
             KeyEvent.META_META_LEFT_ON or KeyEvent.META_META_RIGHT_ON or KeyEvent.META_SYM_ON
 
-        // Digit-first cycles match the requested multi-tap behavior. The map is deliberately
+        // Letters are offered first and the digit is the final candidate. The map is deliberately
         // data-driven so a device-specific keypad mapping can be supplied later.
         val DEFAULT_KEY_MAP: Map<Int, List<Int>> = mapOf(
             0 to listOf('0'.code),
             1 to listOf('1'.code),
-            2 to listOf('2'.code, 'a'.code, 'b'.code, 'c'.code),
-            3 to listOf('3'.code, 'd'.code, 'e'.code, 'f'.code),
-            4 to listOf('4'.code, 'g'.code, 'h'.code, 'i'.code),
-            5 to listOf('5'.code, 'j'.code, 'k'.code, 'l'.code),
-            6 to listOf('6'.code, 'm'.code, 'n'.code, 'o'.code),
-            7 to listOf('7'.code, 'p'.code, 'q'.code, 'r'.code, 's'.code),
-            8 to listOf('8'.code, 't'.code, 'u'.code, 'v'.code),
-            9 to listOf('9'.code, 'w'.code, 'x'.code, 'y'.code, 'z'.code)
+            2 to listOf('a'.code, 'b'.code, 'c'.code, '2'.code),
+            3 to listOf('d'.code, 'e'.code, 'f'.code, '3'.code),
+            4 to listOf('g'.code, 'h'.code, 'i'.code, '4'.code),
+            5 to listOf('j'.code, 'k'.code, 'l'.code, '5'.code),
+            6 to listOf('m'.code, 'n'.code, 'o'.code, '6'.code),
+            7 to listOf('p'.code, 'q'.code, 'r'.code, 's'.code, '7'.code),
+            8 to listOf('t'.code, 'u'.code, 'v'.code, '8'.code),
+            9 to listOf('w'.code, 'x'.code, 'y'.code, 'z'.code, '9'.code)
         )
 
         fun isT9KeyCode(keyCode: Int): Boolean = digitForKeyCode(keyCode) != null

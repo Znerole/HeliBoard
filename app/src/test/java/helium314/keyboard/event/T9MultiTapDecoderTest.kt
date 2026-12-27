@@ -17,31 +17,35 @@ class T9MultiTapDecoderTest {
     @Test
     fun cyclesAndReplacesCharacters() {
         val first = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_2, 0))
-        assertEquals('2'.code, first.codePoint)
+        assertEquals('a'.code, first.codePoint)
         assertNull(first.nextEvent)
 
         val second = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_2, 100))
         assertEquals(KeyCode.DELETE, second.keyCode)
-        assertEquals('a'.code, second.nextEvent?.codePoint)
+        assertEquals('b'.code, second.nextEvent?.codePoint)
 
         val third = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_2, 200))
         assertEquals(KeyCode.DELETE, third.keyCode)
-        assertEquals('b'.code, third.nextEvent?.codePoint)
+        assertEquals('c'.code, third.nextEvent?.codePoint)
+
+        val fourth = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_2, 300))
+        assertEquals(KeyCode.DELETE, fourth.keyCode)
+        assertEquals('2'.code, fourth.nextEvent?.codePoint)
     }
 
     @Test
     fun differentKeyAndTimeoutStartNewSequence() {
         decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_2, 0))
         val differentKey = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_3, 50))
-        assertEquals('3'.code, differentKey.codePoint)
+        assertEquals('d'.code, differentKey.codePoint)
         assertNull(differentKey.nextEvent)
 
         val repeated = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_3, 100))
         assertEquals(KeyCode.DELETE, repeated.keyCode)
-        assertEquals('d'.code, repeated.nextEvent?.codePoint)
+        assertEquals('e'.code, repeated.nextEvent?.codePoint)
 
         val afterTimeout = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_3, 1200))
-        assertEquals('3'.code, afterTimeout.codePoint)
+        assertEquals('d'.code, afterTimeout.codePoint)
         assertNull(afterTimeout.nextEvent)
     }
 
@@ -53,7 +57,7 @@ class T9MultiTapDecoderTest {
         decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_NUMPAD_2, 0))
         val second = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_NUMPAD_2, 100))
         assertEquals(KeyCode.DELETE, second.keyCode)
-        assertEquals('a'.code, second.nextEvent?.codePoint)
+        assertEquals('b'.code, second.nextEvent?.codePoint)
     }
 
     @Test
@@ -74,7 +78,7 @@ class T9MultiTapDecoderTest {
         assertFalse(modified.isHandled)
 
         val next = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_2, 100))
-        assertEquals('2'.code, next.codePoint)
+        assertEquals('a'.code, next.codePoint)
         assertNull(next.nextEvent)
     }
 
@@ -86,7 +90,7 @@ class T9MultiTapDecoderTest {
 
         val next = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_2, 100))
         assertEquals(KeyCode.DELETE, next.keyCode)
-        assertEquals('a'.code, next.nextEvent?.codePoint)
+        assertEquals('b'.code, next.nextEvent?.codePoint)
     }
 
     @Test
@@ -95,7 +99,7 @@ class T9MultiTapDecoderTest {
         val shifted = decoder.decodeHardwareKey(
             key(KeyEvent.KEYCODE_2, 100, metaState = KeyEvent.META_SHIFT_ON)
         )
-        assertEquals('A'.code, shifted.nextEvent?.codePoint)
+        assertEquals('B'.code, shifted.nextEvent?.codePoint)
 
         decoder.reset()
         decoder.decodeHardwareKey(
@@ -104,7 +108,7 @@ class T9MultiTapDecoderTest {
         val caps = decoder.decodeHardwareKey(
             key(KeyEvent.KEYCODE_2, 300, metaState = KeyEvent.META_CAPS_LOCK_ON)
         )
-        assertEquals('A'.code, caps.nextEvent?.codePoint)
+        assertEquals('B'.code, caps.nextEvent?.codePoint)
     }
 
     private fun key(
