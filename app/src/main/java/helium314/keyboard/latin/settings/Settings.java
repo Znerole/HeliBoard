@@ -16,6 +16,8 @@ import android.graphics.BitmapFactory;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.view.ContextThemeWrapper;
+import android.view.InputDevice;
+import android.view.KeyCharacterMap;
 import android.view.inputmethod.EditorInfo;
 
 import androidx.annotation.NonNull;
@@ -492,6 +494,48 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
         // is NOKEYS and if it's not hidden (e.g. folded inside the device).
         return conf.keyboard != Configuration.KEYBOARD_NOKEYS
                 && conf.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES;
+    }
+
+    public static boolean readEnableT9MultiTap(final SharedPreferences prefs, final Context context) {
+        if (prefs.contains(PREF_ENABLE_T9_MULTI_TAP)) {
+            return prefs.getBoolean(PREF_ENABLE_T9_MULTI_TAP, Defaults.PREF_ENABLE_T9_MULTI_TAP);
+        }
+        return hasNumericKeypad(context);
+    }
+
+    public static boolean hasNumericKeypad(final Context context) {
+        final Configuration configuration = context.getResources().getConfiguration();
+        if (configuration.keyboard == Configuration.KEYBOARD_12KEY) {
+            return true;
+        }
+        try {
+            for (final int deviceId : InputDevice.getDeviceIds()) {
+                final InputDevice device = InputDevice.getDevice(deviceId);
+                if (device == null || !device.supportsSource(InputDevice.SOURCE_KEYBOARD)) {
+                    continue;
+                }
+                final KeyCharacterMap keyCharacterMap = device.getKeyCharacterMap();
+                if (keyCharacterMap != null
+                        && keyCharacterMap.getKeyboardType() == KeyCharacterMap.NUMERIC) {
+                    return true;
+                }
+                // Some vendors report a numeric keypad as non-alphabetic but use Generic.kcm
+                // and report NOKEYS in Configuration, especially while a foldable is closed.
+                if (device.getKeyboardType() == InputDevice.KEYBOARD_TYPE_NON_ALPHABETIC) {
+                    final String name = device.getName();
+                    if (name != null) {
+                        final String lowercaseName = name.toLowerCase(Locale.ROOT);
+                        if (lowercaseName.contains("keypad") || lowercaseName.contains("kpd")
+                                || lowercaseName.contains("numeric")) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (final Exception e) {
+            Log.w(TAG, "Could not inspect input devices for a numeric keypad", e);
+        }
+        return false;
     }
 
     public boolean readShowToolbarOnly() {

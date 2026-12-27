@@ -285,7 +285,7 @@ fun createAdvancedSettings(context: Context) = listOf(
     },
     Setting(context, Settings.PREF_ENABLE_T9_MULTI_TAP, R.string.prefs_enable_t9_multi_tap,
         R.string.prefs_enable_t9_multi_tap_summary) {
-        SwitchPreference(it, Defaults.PREF_ENABLE_T9_MULTI_TAP)
+        SwitchPreference(it, Settings.readEnableT9MultiTap(context.prefs(), context))
     },
     Setting(context, SettingsWithoutKey.LOAD_GESTURE_LIB, R.string.load_gesture_library, R.string.load_gesture_library_summary) {
         LoadGestureLibPreference(it)
