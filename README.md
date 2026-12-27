@@ -9,6 +9,7 @@ Does not use internet permission, and thus is 100% offline.
 ## Table of Contents
 
 - [Features](#features)
+- [Numeric keypad input](#numeric-keypad-input)
 - [Contributing](#contributing-)
    * [Reporting Issues](#reporting-issues)
    * [Translations](#translations)
@@ -49,6 +50,32 @@ Does not use internet permission, and thus is 100% offline.
 </ul>
 
 For [FAQ](https://github.com/HeliBorg/HeliBoard/wiki/FAQ), [hidden features](https://github.com/HeliBorg/HeliBoard/wiki/9.-Hidden-features) and more information about the app and features, please visit the [wiki](https://github.com/HeliBorg/HeliBoard/wiki)
+
+# Numeric keypad input
+
+This fork extends HeliBoard with manual T-9-style, multi-tap input for Android phones with a physical numeric keypad. It is intended especially for Korean-market foldables and similar devices with a classic 12-key keypad, where the stock keyboard may provide only basic Korean and English input.
+
+The goal is to make those keypads useful for everyday text entry while keeping HeliBoard's offline, customizable keyboard. This is manual multi-tap input, not dictionary-based predictive T-9.
+
+## Supported devices
+
+- Android devices with a physical numeric/12-key keypad, including foldables whose keypad is reported as numeric or non-alphabetic by the vendor.
+- Numeric keypads are detected automatically unless you have explicitly changed the setting. You can also enable **Numeric keypad input modes** in HeliBoard's advanced settings.
+- Keypad input is available in text fields, including URI, email, and password fields. It is disabled for strictly numeric, phone, datetime, and unknown input fields.
+- Letter variants and punctuation are built from the configured keyboard languages.
+
+## Using the keypad
+
+1. Install this build and select HeliBoard as the input method. Focus a text field; the on-screen keyboard can remain visible.
+2. The indicator shows `123` for Numeric mode or `MULTI` for Multi-tap mode. The last selected mode is kept when moving between text fields.
+3. Long-press `*` to switch modes. A short press of `*` inserts `*`.
+4. In Numeric mode, the number keys enter digits directly.
+5. In Multi-tap mode, press a number repeatedly to cycle through its candidates. Letters and locale-specific variants come first; the digit is last. For example, key `2` cycles through `a`, `b`, `c`, any configured locale variants, and `2`.
+6. Key `1` cycles through punctuation and `@`, with `1` last. Key `#` inserts a space.
+7. A short press of `0` inserts `0`. Long-press `0` to cycle **Off → Shift → Caps Lock → Off**. Shift lasts through the current multi-tap sequence; Caps Lock remains until toggled. `SHIFT` or `CAPS` appears in the indicator when active.
+8. The current multi-tap character is underlined until input is finalized.
+
+Dictionary-assisted predictive T-9 and a suggestions-only keypad interface are not implemented yet.
 
 # Contributing ❤
 
