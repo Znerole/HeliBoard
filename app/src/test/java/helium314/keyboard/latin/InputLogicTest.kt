@@ -4,6 +4,7 @@ package helium314.keyboard.latin
 import android.os.Handler
 import android.os.Message
 import android.text.InputType
+import android.view.KeyEvent
 import android.view.inputmethod.*
 import androidx.core.content.edit
 import helium314.keyboard.ShadowInputMethodManager2
@@ -46,6 +47,7 @@ import kotlin.streams.asSequence
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [
@@ -91,6 +93,26 @@ class InputLogicTest {
         assertEquals("c", composingText)
         latinIME.mHandler.onFinishInput()
         assertEquals("", composingText)
+    }
+
+    @Test fun t9HardwareKeys() {
+        setText("")
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }
+        setText("")
+
+        fun press(keyCode: Int, eventTime: Long) {
+            val down = KeyEvent(0L, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0)
+            assertTrue(latinIME.onKeyDown(keyCode, down))
+            val up = KeyEvent(0L, eventTime + 1, KeyEvent.ACTION_UP, keyCode, 0)
+            assertTrue(latinIME.onKeyUp(keyCode, up))
+        }
+
+        press(KeyEvent.KEYCODE_2, 0)
+        assertEquals("2", text)
+        press(KeyEvent.KEYCODE_2, 100)
+        assertEquals("a", text)
+        press(KeyEvent.KEYCODE_2, 200)
+        assertEquals("b", text)
     }
 
     @Test fun delete() {

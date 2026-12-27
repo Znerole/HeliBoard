@@ -89,6 +89,7 @@ fun AdvancedSettingsScreen(
         Settings.PREF_EMOJI_MAX_SDK,
         Settings.PREF_URL_DETECTION,
         Settings.PREF_ENABLE_HARDWARE_KEYBOARD,
+        Settings.PREF_ENABLE_T9_MULTI_TAP,
         if (BuildConfig.BUILD_TYPE != "nouserlib") SettingsWithoutKey.LOAD_GESTURE_LIB else null
     )
     SearchSettingsScreen(
@@ -281,6 +282,10 @@ fun createAdvancedSettings(context: Context) = listOf(
     },
     Setting(context, Settings.PREF_ENABLE_HARDWARE_KEYBOARD, R.string.prefs_enable_hardware_keyboard) {
         SwitchPreference(it, Defaults.PREF_ENABLE_HARDWARE_KEYBOARD)
+    },
+    Setting(context, Settings.PREF_ENABLE_T9_MULTI_TAP, R.string.prefs_enable_t9_multi_tap,
+        R.string.prefs_enable_t9_multi_tap_summary) {
+        SwitchPreference(it, Defaults.PREF_ENABLE_T9_MULTI_TAP)
     },
     Setting(context, SettingsWithoutKey.LOAD_GESTURE_LIB, R.string.load_gesture_library, R.string.load_gesture_library_summary) {
         LoadGestureLibPreference(it)

@@ -1,6 +1,8 @@
 package helium314.keyboard
 
+import android.view.KeyEvent
 import android.view.MotionEvent
+import helium314.keyboard.event.T9MultiTapDecoder
 import helium314.keyboard.keyboard.KeyboardElement
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
@@ -43,6 +45,23 @@ class InputTest {
         touchKey('a'.code, MotionEvent.ACTION_DOWN)
         touchKey('a'.code, MotionEvent.ACTION_UP)
         assertEquals("a", ShadowInputMethodService.text)
+    }
+
+    @Test fun t9MultiTapReplacesPendingCharacter() {
+        val decoder = T9MultiTapDecoder()
+        fun input(keyCode: Int, eventTime: Long) {
+            val event = decoder.decodeHardwareKey(
+                KeyEvent(0L, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0)
+            )
+            latinIME.onEvent(event)
+        }
+
+        input(KeyEvent.KEYCODE_2, 0)
+        assertEquals("2", ShadowInputMethodService.text)
+        input(KeyEvent.KEYCODE_2, 100)
+        assertEquals("a", ShadowInputMethodService.text)
+        input(KeyEvent.KEYCODE_2, 200)
+        assertEquals("b", ShadowInputMethodService.text)
     }
 
     @Test fun holdShift() {
@@ -98,7 +117,7 @@ class InputTest {
             y.toFloat(),
             0
         )
-        keyboardSwitcher.mainKeyboardView.onTouchEvent(me)
+        keyboardSwitcher.mainKeyboardView!!.onTouchEvent(me)
     }
 
     @BeforeTest

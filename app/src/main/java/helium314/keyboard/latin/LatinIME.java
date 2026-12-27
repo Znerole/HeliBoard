@@ -735,6 +735,7 @@ public class LatinIME extends InputMethodService implements
             return;
         }
 
+        mKeyboardActionListener.resetHardwareInputState();
         if (DebugFlags.DEBUG_ENABLED)
             Log.d(TAG, "switching to subtype " + SettingsSubtype.Companion.toSettingsSubtype(subtype));
         mSubtypeState.onSubtypeChanged(oldSubtype, subtype);
@@ -772,6 +773,7 @@ public class LatinIME extends InputMethodService implements
 
     void onStartInputViewInternal(EditorInfo editorInfo, boolean restarting) {
         super.onStartInputView(editorInfo, restarting);
+        mKeyboardActionListener.resetHardwareInputState();
 
         setGestureDataGatheringMode(editorInfo, restarting);
 
@@ -938,6 +940,7 @@ public class LatinIME extends InputMethodService implements
         super.onFinishInput();
         Log.i(TAG, "onFinishInput");
 
+        mKeyboardActionListener.resetHardwareInputState();
         mDictionaryFacilitator.onFinishInput();
         closeMainKeyboard();
     }
@@ -954,6 +957,7 @@ public class LatinIME extends InputMethodService implements
         // Should do the following in onFinishInputInternal but until JB MR2 it's not called :(
         mInputLogic.finishInput();
         mKeyboardActionListener.resetMetaState();
+        mKeyboardActionListener.resetHardwareInputState();
     }
 
     protected void deallocateMemory() {

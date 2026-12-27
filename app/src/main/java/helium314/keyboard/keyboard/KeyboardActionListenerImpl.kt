@@ -14,6 +14,7 @@ import helium314.keyboard.event.HangulEventDecoder
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.event.HardwareEventDecoder
 import helium314.keyboard.event.HardwareKeyboardEventDecoder
+import helium314.keyboard.event.T9MultiTapDecoder
 import helium314.keyboard.keyboard.internal.LayoutDirective
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
@@ -42,6 +43,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     // We expect to have only one decoder in almost all cases, hence the default capacity of 1.
     // If it turns out we need several, it will get grown seamlessly.
     private val hardwareEventDecoders: SparseArray<HardwareEventDecoder> = SparseArray(1)
+    private val t9MultiTapDecoders: SparseArray<T9MultiTapDecoder> = SparseArray(1)
+    private val t9PressedKeys = mutableSetOf<Long>()
 
     private val keyboardSwitcher = KeyboardSwitcher.getInstance()
     private val settings = Settings.getInstance()
@@ -70,20 +73,41 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onKeyUp(keyCode: Int, keyEvent: KeyEvent): Boolean {
         emojiAltPhysicalKeyDetector.onKeyUp(keyEvent)
+        val keyIdentifier = keyIdentifier(keyEvent)
+        if (t9PressedKeys.remove(keyIdentifier))
+            return true
         if (!settings.current.mEnableHardwareKeyboard)
             return false
 
-        val keyIdentifier = keyEvent.deviceId.toLong() shl 32 + keyEvent.keyCode
         return inputLogic.mCurrentlyPressedHardwareKeys.remove(keyIdentifier)
     }
 
     override fun onKeyDown(keyCode: Int, keyEvent: KeyEvent): Boolean {
         emojiAltPhysicalKeyDetector.onKeyDown(keyEvent)
-        if (!settings.current.mEnableHardwareKeyboard)
+        val currentSettings = settings.current
+        val isT9Candidate = currentSettings.mEnableT9MultiTap &&
+            currentSettings.mInputAttributes.mIsGeneralTextInput &&
+            T9MultiTapDecoder.isT9KeyCode(keyEvent.keyCode)
+        if (!isT9Candidate) {
+            resetHardwareInputState()
+        } else {
+            val event = getT9MultiTapDecoder(keyEvent.deviceId).decodeHardwareKey(keyEvent)
+            if (event.isHandled) {
+                t9PressedKeys.add(keyIdentifier(keyEvent))
+                inputLogic.onCodeInput(
+                    currentSettings, event,
+                    keyboardSwitcher.keyboardCapsMode,
+                    latinIME.mHandler
+                )
+                return true
+            }
+        }
+
+        if (!currentSettings.mEnableHardwareKeyboard)
             return false
 
         val event: Event
-        if (settings.current.mLocale.language == "ko") { // todo: this does not appear to be the right place
+        if (currentSettings.mLocale.language == "ko") { // todo: this does not appear to be the right place
             val subtype = keyboardSwitcher.keyboard?.mId?.subtype ?: RichInputMethodManager.getInstance().currentSubtype
             event = HangulEventDecoder.decodeHardwareKeyEvent(subtype, keyEvent) {
                 getHardwareKeyEventDecoder(keyEvent.deviceId).decodeHardwareKey(keyEvent)
@@ -94,7 +118,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
         if (event.isHandled) {
             inputLogic.onCodeInput(
-                settings.current, event,
+                currentSettings, event,
                 keyboardSwitcher.keyboardCapsMode, // TODO: this is not necessarily correct for a hardware keyboard right now
                 latinIME.mHandler
             )
@@ -104,6 +128,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
+        resetHardwareInputState()
         when (primaryCode) {
             KeyCode.TOGGLE_AUTOCORRECT -> return settings.toggleAutoCorrect()
             KeyCode.TOGGLE_INCOGNITO_MODE -> {
@@ -286,6 +311,11 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         metaState = 0
     }
 
+    override fun resetHardwareInputState() {
+        t9MultiTapDecoders.clear()
+        t9PressedKeys.clear()
+    }
+
     private fun onLanguageSlide(steps: Int): Boolean {
         if (abs(steps) < settings.current.mLanguageSwipeDistance) return false
         val subtypes = SubtypeSettings.getEnabledSubtypes(true)
@@ -417,6 +447,14 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         hardwareEventDecoders.put(deviceId, newDecoder)
         return newDecoder
     }
+
+    private fun getT9MultiTapDecoder(deviceId: Int): T9MultiTapDecoder {
+        t9MultiTapDecoders.get(deviceId)?.let { return it }
+        return T9MultiTapDecoder().also { t9MultiTapDecoders.put(deviceId, it) }
+    }
+
+    private fun keyIdentifier(keyEvent: KeyEvent): Long =
+        (keyEvent.deviceId.toLong() shl 32) or keyEvent.keyCode.toLong()
 
     // -------------------------- meta state handling -----------------------------
 
