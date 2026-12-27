@@ -14,6 +14,7 @@ import helium314.keyboard.event.HangulEventDecoder
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.event.HardwareEventDecoder
 import helium314.keyboard.event.HardwareKeyboardEventDecoder
+import helium314.keyboard.event.T9CaseMode
 import helium314.keyboard.event.T9InputMode
 import helium314.keyboard.event.T9MultiTapDecoder
 import helium314.keyboard.event.T9MultiTapKeyMapFactory
@@ -52,9 +53,15 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     private var t9MultiTapKeyMap: Map<Int, List<Int>> = T9MultiTapDecoder.DEFAULT_KEY_MAP
     private val t9PressedKeys = mutableSetOf<Long>()
     private var t9CompositionActive = false
-    private val t9TimeoutRunnable = Runnable { finishT9Composition() }
+    private var t9CompositionKeyIdentifier: Long? = null
+    private val t9TimeoutRunnable = Runnable {
+        finishT9Composition()
+        resetT9DecoderState()
+    }
     private var modeKeyDownEvent: KeyEvent? = null
     private var modeKeyLongPressed = false
+    private var caseKeyDownEvent: KeyEvent? = null
+    private var caseKeyLongPressed = false
 
     private val keyboardSwitcher = KeyboardSwitcher.getInstance()
     private val settings = Settings.getInstance()
@@ -83,6 +90,31 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onKeyUp(keyCode: Int, keyEvent: KeyEvent): Boolean {
         emojiAltPhysicalKeyDetector.onKeyUp(keyEvent)
+        val caseDownEvent = caseKeyDownEvent
+        if (caseDownEvent != null && isZeroKey(keyEvent)) {
+            caseKeyDownEvent = null
+            val wasLongPressed = caseKeyLongPressed
+            caseKeyLongPressed = false
+            t9PressedKeys.remove(keyIdentifier(keyEvent))
+            if (!wasLongPressed && !keyEvent.isCanceled) {
+                val currentSettings = settings.current
+                if (isKeypadInputEnabled(currentSettings) &&
+                    inputLogic.keypadInputMode == T9InputMode.MULTI_TAP) {
+                    val decoder = getT9MultiTapDecoder(caseDownEvent.deviceId)
+                    decoder.caseMode = inputLogic.keypadCaseMode
+                    val event = decoder.decodeHardwareKey(caseDownEvent)
+                    if (event.isHandled) {
+                        if (!event.isConsumed)
+                            onT9MultiTapEvent(event, keyIdentifier(caseDownEvent))
+                    } else {
+                        insertT9Digit(caseDownEvent, currentSettings)
+                    }
+                } else {
+                    insertT9Digit(caseDownEvent, currentSettings)
+                }
+            }
+            return true
+        }
         val modeDownEvent = modeKeyDownEvent
         if (modeDownEvent != null && keyEvent.keyCode == KeyEvent.KEYCODE_STAR) {
             modeKeyDownEvent = null
@@ -110,11 +142,21 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onKeyLongPress(keyCode: Int, keyEvent: KeyEvent): Boolean {
+        val currentSettings = settings.current
+        if (isZeroKey(keyEvent) && caseKeyDownEvent != null) {
+            caseKeyLongPressed = true
+            finishT9Composition(consumeShift = false)
+            resetT9DecoderState()
+            if (isKeypadInputEnabled(currentSettings)) {
+                inputLogic.nextKeypadCaseMode()
+                latinIME.onKeypadModeChanged()
+            }
+            return true
+        }
         if (keyEvent.keyCode != KeyEvent.KEYCODE_STAR || modeKeyDownEvent == null)
             return false
         modeKeyLongPressed = true
         finishT9Composition()
-        val currentSettings = settings.current
         if (isKeypadInputEnabled(currentSettings)) {
             inputLogic.setKeypadInputMode(inputLogic.keypadInputMode.next())
             resetT9DecoderState()
@@ -129,12 +171,33 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (keyEvent.keyCode == KeyEvent.KEYCODE_STAR &&
             keyEvent.metaState == 0 && isKeypadInputEnabled(currentSettings)) {
             finishT9Composition()
+            resetT9DecoderState()
             if (keyEvent.repeatCount == 0) {
                 modeKeyDownEvent = keyEvent
                 modeKeyLongPressed = false
                 // The dispatcher only starts tracking a long press if the down event was consumed.
                 keyEvent.startTracking()
             }
+            return true
+        }
+        if (isZeroKey(keyEvent) &&
+            keyEvent.metaState == 0 && isKeypadInputEnabled(currentSettings)) {
+            // A short press enters 0, while a long press changes the case mode. Do not consume
+            // Shift here yet: the gesture is not known until the key is released or long-pressed.
+            finishT9Composition(consumeShift = false)
+            resetT9DecoderState()
+            if (keyEvent.repeatCount == 0) {
+                caseKeyDownEvent = keyEvent
+                caseKeyLongPressed = false
+                keyEvent.startTracking()
+            }
+            return true
+        }
+        if (isKeypadInputEnabled(currentSettings) &&
+            inputLogic.keypadInputMode == T9InputMode.NUMERIC &&
+            T9MultiTapDecoder.isT9KeyCode(keyEvent.keyCode, keyEvent.metaState)) {
+            insertT9Digit(keyEvent, currentSettings)
+            t9PressedKeys.add(keyIdentifier(keyEvent))
             return true
         }
         val isT9Candidate = currentSettings.mEnableT9MultiTap &&
@@ -144,10 +207,19 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (!isT9Candidate) {
             resetHardwareInputState()
         } else {
-            val event = getT9MultiTapDecoder(keyEvent.deviceId).decodeHardwareKey(keyEvent)
+            val keyIdentifier = keyIdentifier(keyEvent)
+            if (t9CompositionActive && t9CompositionKeyIdentifier != keyIdentifier) {
+                // Finalize the previous key before decoding a new sequence, so a one-shot Shift
+                // cannot leak into the next character.
+                finishT9Composition()
+                resetT9DecoderState()
+            }
+            val decoder = getT9MultiTapDecoder(keyEvent.deviceId)
+            decoder.caseMode = inputLogic.keypadCaseMode
+            val event = decoder.decodeHardwareKey(keyEvent)
             if (event.isHandled) {
-                t9PressedKeys.add(keyIdentifier(keyEvent))
-                if (!event.isConsumed) onT9MultiTapEvent(event)
+                t9PressedKeys.add(keyIdentifier)
+                if (!event.isConsumed) onT9MultiTapEvent(event, keyIdentifier)
                 return true
             }
             finishT9Composition()
@@ -366,9 +438,11 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         resetT9DecoderState()
         modeKeyDownEvent = null
         modeKeyLongPressed = false
+        caseKeyDownEvent = null
+        caseKeyLongPressed = false
     }
 
-    private fun onT9MultiTapEvent(event: Event) {
+    private fun onT9MultiTapEvent(event: Event, keyIdentifier: Long) {
         val characterEvent = if (event.codePoint != Event.NOT_A_CODE_POINT) event else event.nextEvent
         if (characterEvent == null) {
             finishT9Composition()
@@ -388,13 +462,22 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         }
         // T9 composition must also finish where suggestion consistency checks are unavailable.
         t9CompositionActive = connection.isConnected()
-        if (t9CompositionActive) scheduleT9CompositionTimeout()
+        if (t9CompositionActive) {
+            t9CompositionKeyIdentifier = keyIdentifier
+            scheduleT9CompositionTimeout()
+        } else {
+            t9CompositionKeyIdentifier = null
+        }
     }
 
-    private fun finishT9Composition() {
+    private fun finishT9Composition(consumeShift: Boolean = true) {
         latinIME.mHandler.removeCallbacks(t9TimeoutRunnable)
-        if (!t9CompositionActive) return
+        if (!t9CompositionActive) {
+            t9CompositionKeyIdentifier = null
+            return
+        }
         t9CompositionActive = false
+        t9CompositionKeyIdentifier = null
         connection.beginBatchEdit()
         try {
             connection.finishComposingText()
@@ -402,6 +485,23 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             connection.endBatchEdit()
         }
         connection.setSelection(connection.expectedSelectionEnd, connection.expectedSelectionEnd)
+        if (consumeShift) consumeT9Shift()
+    }
+
+    private fun consumeT9Shift() {
+        if (inputLogic.keypadCaseMode != T9CaseMode.SHIFT) return
+        inputLogic.setKeypadCaseMode(T9CaseMode.OFF)
+        latinIME.updateKeypadModeIndicator()
+    }
+
+    private fun insertT9Digit(keyEvent: KeyEvent, settingsValues: SettingsValues) {
+        val digit = T9MultiTapDecoder.digitForKeyCode(keyEvent.keyCode) ?: return
+        val event = Event.createHardwareKeypressEvent(
+            '0'.code + digit, keyEvent.keyCode, 0, null, false
+        )
+        inputLogic.onCodeInput(
+            settingsValues, event, keyboardSwitcher.keyboardCapsMode, latinIME.mHandler
+        )
     }
 
     private fun scheduleT9CompositionTimeout() {
@@ -412,6 +512,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     private fun resetT9DecoderState() {
         t9MultiTapDecoders.clear()
         t9PressedKeys.clear()
+        t9CompositionKeyIdentifier = null
     }
 
     private fun onLanguageSlide(steps: Int): Boolean {
@@ -563,6 +664,9 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         t9MultiTapDecoders.get(deviceId)?.let { return it }
         return T9MultiTapDecoder(t9MultiTapKeyMap).also { t9MultiTapDecoders.put(deviceId, it) }
     }
+
+    private fun isZeroKey(keyEvent: KeyEvent): Boolean =
+        T9MultiTapDecoder.digitForKeyCode(keyEvent.keyCode) == 0
 
     private fun keyIdentifier(keyEvent: KeyEvent): Long =
         (keyEvent.deviceId.toLong() shl 32) or keyEvent.keyCode.toLong()

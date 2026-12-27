@@ -10,6 +10,7 @@ import org.robolectric.annotation.Config
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [ShadowInputMethodManager2::class])
@@ -51,6 +52,17 @@ class T9MultiTapKeyMapFactoryTest {
             T9MultiTapDecoder.DEFAULT_KEY_MAP,
             T9MultiTapKeyMapFactory.createKeyMap(context, emptyList())
         )
+    }
+
+    @Test
+    fun punctuationIncludesAtAndKeepsDigitLast() {
+        val keyMap = T9MultiTapKeyMapFactory.createKeyMap(context, listOf(locale("en")))
+        val keyOne = keyMap.getValue(1)
+
+        assertTrue('@'.code in keyOne)
+        assertTrue(','.code in keyOne)
+        assertEquals('1'.code, keyOne.last())
+        assertEquals(keyOne.distinct(), keyOne)
     }
 
     @Test

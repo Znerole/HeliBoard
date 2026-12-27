@@ -19,6 +19,10 @@ class T9MultiTapDecoder(
     private var lastDigit: Int? = null
     private var tapCount = 0
     private var lastEventTime = 0L
+    private var sequenceCaseMode = T9CaseMode.OFF
+
+    /** Case selected for the next multi-tap sequence. */
+    var caseMode: T9CaseMode = T9CaseMode.OFF
 
     override fun decodeHardwareKey(keyEvent: KeyEvent): Event {
         val digit = digitForKeyCode(keyEvent.keyCode)
@@ -47,6 +51,7 @@ class T9MultiTapDecoder(
 
         // A single-candidate key is useful for entering digits repeatedly.
         if (!continuesSequence || candidates.size == 1) {
+            sequenceCaseMode = caseMode
             lastDigit = digit
             tapCount = 1
             lastEventTime = eventTime
@@ -69,10 +74,11 @@ class T9MultiTapDecoder(
         lastDigit = null
         tapCount = 0
         lastEventTime = 0L
+        sequenceCaseMode = T9CaseMode.OFF
     }
 
     private fun createCharacterEvent(keyEvent: KeyEvent, codePoint: Int): Event {
-        val upperCase = keyEvent.isShiftPressed ||
+        val upperCase = sequenceCaseMode.isUppercase || keyEvent.isShiftPressed ||
             keyEvent.metaState and KeyEvent.META_CAPS_LOCK_ON != 0
         val outputCodePoint = if (upperCase) Character.toUpperCase(codePoint) else codePoint
         return Event.createHardwareKeypressEvent(
@@ -92,11 +98,17 @@ class T9MultiTapDecoder(
             KeyEvent.META_FUNCTION_ON or KeyEvent.META_META_ON or
             KeyEvent.META_META_LEFT_ON or KeyEvent.META_META_RIGHT_ON or KeyEvent.META_SYM_ON
 
-        // Letters are offered first and the digit is the final candidate. The map is deliberately
-        // data-driven so a device-specific keypad mapping can be supplied later.
+        val DEFAULT_PUNCTUATION: List<Int> = listOf(
+            '.'.code, ','.code, '?'.code, '!'.code, '@'.code, '\''.code, '"'.code,
+            ':'.code, ';'.code, '-'.code, '('.code, ')'.code, '/'.code, '+'.code,
+            '%'.code, '&'.code, '#'.code
+        )
+
+        // Letters and punctuation are offered first and the digit is the final candidate. The map
+        // is deliberately data-driven so a device-specific keypad mapping can be supplied later.
         val DEFAULT_KEY_MAP: Map<Int, List<Int>> = mapOf(
             0 to listOf('0'.code),
-            1 to listOf('1'.code),
+            1 to (DEFAULT_PUNCTUATION + '1'.code),
             2 to listOf('a'.code, 'b'.code, 'c'.code, '2'.code),
             3 to listOf('d'.code, 'e'.code, 'f'.code, '3'.code),
             4 to listOf('g'.code, 'h'.code, 'i'.code, '4'.code),
@@ -107,7 +119,8 @@ class T9MultiTapDecoder(
             9 to listOf('w'.code, 'x'.code, 'y'.code, 'z'.code, '9'.code)
         )
 
-        fun isT9KeyCode(keyCode: Int): Boolean = digitForKeyCode(keyCode) != null
+        fun isT9KeyCode(keyCode: Int, metaState: Int = 0): Boolean =
+            digitForKeyCode(keyCode) != null && (metaState and BLOCKED_META_STATE) == 0
 
         fun digitForKeyCode(keyCode: Int): Int? = when (keyCode) {
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> keyCode - KeyEvent.KEYCODE_0

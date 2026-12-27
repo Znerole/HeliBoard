@@ -28,6 +28,7 @@ import androidx.annotation.Nullable;
 import helium314.keyboard.compat.AppWorkarounds;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.event.InputTransaction;
+import helium314.keyboard.event.T9CaseMode;
 import helium314.keyboard.event.T9InputMode;
 import helium314.keyboard.keyboard.Keyboard;
 import helium314.keyboard.keyboard.KeyboardElement;
@@ -122,6 +123,7 @@ public final class InputLogic {
     public final TreeSet<Long> mCurrentlyPressedHardwareKeys = new TreeSet<>();
 
     private T9InputMode mKeypadInputMode = T9InputMode.NUMERIC;
+    private T9CaseMode mKeypadCaseMode = T9CaseMode.OFF;
 
     public T9InputMode getKeypadInputMode() {
         return mKeypadInputMode;
@@ -129,6 +131,19 @@ public final class InputLogic {
 
     public void setKeypadInputMode(final T9InputMode mode) {
         mKeypadInputMode = mode;
+    }
+
+    public T9CaseMode getKeypadCaseMode() {
+        return mKeypadCaseMode;
+    }
+
+    public void setKeypadCaseMode(final T9CaseMode mode) {
+        mKeypadCaseMode = mode;
+    }
+
+    public T9CaseMode nextKeypadCaseMode() {
+        mKeypadCaseMode = mKeypadCaseMode.next();
+        return mKeypadCaseMode;
     }
 
     // Keeps track of most recently inserted text (multi-character key) for reverting

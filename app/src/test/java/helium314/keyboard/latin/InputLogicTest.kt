@@ -16,6 +16,7 @@ import helium314.keyboard.ShadowInputMethodService.Companion.selectionEnd
 import helium314.keyboard.ShadowInputMethodService.Companion.selectionStart
 import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.event.Event
+import helium314.keyboard.event.T9CaseMode
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
@@ -247,26 +248,125 @@ class InputLogicTest {
         }
 
         longPressStar()
-        press(KeyEvent.KEYCODE_1, 100)
-        assertEquals("1", text)
-        assertEquals("1", composingText)
+        press(KeyEvent.KEYCODE_0, 100)
+        assertEquals("0", text)
+        assertEquals("0", composingText)
 
-        press(KeyEvent.KEYCODE_1, 200)
-        assertEquals("11", text)
-        assertEquals("1", composingText)
+        press(KeyEvent.KEYCODE_0, 200)
+        assertEquals("00", text)
+        assertEquals("0", composingText)
         finishTimeouts()
-        assertEquals("11", text)
+        assertEquals("00", text)
         assertEquals("", composingText)
 
         press(KeyEvent.KEYCODE_2, 300)
-        assertEquals("11a", text)
+        assertEquals("00a", text)
         assertEquals("a", composingText)
         finishTimeouts()
-        assertEquals("11a", text)
+        assertEquals("00a", text)
         assertEquals("", composingText)
 
         input('x')
-        assertEquals("11ax", text)
+        assertEquals("00ax", text)
+    }
+
+    @Test fun t9NumericModeInsertsDigitsDirectly() {
+        setText("")
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }
+        setText("")
+        inputLogic.setKeypadCaseMode(T9CaseMode.OFF)
+
+        pressHardwareKey(KeyEvent.KEYCODE_1, 100)
+        pressHardwareKey(KeyEvent.KEYCODE_0, 200)
+        pressHardwareKey(KeyEvent.KEYCODE_2, 300)
+
+        assertEquals("102", text)
+        assertEquals("123", latinIME.getKeypadModeLabel())
+    }
+
+    @Test fun t9CaseKeyCyclesOffShiftCapsLock() {
+        setText("")
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }
+        setText("")
+        inputLogic.setKeypadCaseMode(T9CaseMode.OFF)
+
+        assertEquals("123", latinIME.getKeypadModeLabel())
+        longPressHardwareKey(KeyEvent.KEYCODE_0, 0)
+        assertEquals(T9CaseMode.SHIFT, inputLogic.keypadCaseMode)
+        assertEquals("123 SHIFT", latinIME.getKeypadModeLabel())
+
+        longPressHardwareKey(KeyEvent.KEYCODE_0, 100)
+        assertEquals(T9CaseMode.CAPS_LOCK, inputLogic.keypadCaseMode)
+        assertEquals("123 CAPS", latinIME.getKeypadModeLabel())
+
+        longPressHardwareKey(KeyEvent.KEYCODE_0, 200)
+        assertEquals(T9CaseMode.OFF, inputLogic.keypadCaseMode)
+        assertEquals("123", latinIME.getKeypadModeLabel())
+    }
+
+    @Test fun t9ShiftSurvivesCandidateCycleAndResetsOnTimeout() {
+        setText("")
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }
+        setText("")
+        inputLogic.setKeypadCaseMode(T9CaseMode.OFF)
+        longPressHardwareKey(KeyEvent.KEYCODE_STAR, 0)
+        longPressHardwareKey(KeyEvent.KEYCODE_0, 100)
+        assertEquals("MULTI SHIFT", latinIME.getKeypadModeLabel())
+
+        pressHardwareKey(KeyEvent.KEYCODE_2, 200)
+        assertEquals("A", text)
+        assertEquals("A", composingText)
+        pressHardwareKey(KeyEvent.KEYCODE_2, 300)
+        assertEquals("B", text)
+        assertEquals("B", composingText)
+        assertEquals(T9CaseMode.SHIFT, inputLogic.keypadCaseMode)
+
+        runDelayedCallbacks()
+        assertEquals("B", text)
+        assertEquals("", composingText)
+        assertEquals(T9CaseMode.OFF, inputLogic.keypadCaseMode)
+        assertEquals("MULTI", latinIME.getKeypadModeLabel())
+
+        pressHardwareKey(KeyEvent.KEYCODE_2, 400)
+        assertEquals("Ba", text)
+    }
+
+    @Test fun t9CapsLockPersistsUntilToggled() {
+        setText("")
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }
+        setText("")
+        inputLogic.setKeypadCaseMode(T9CaseMode.OFF)
+        longPressHardwareKey(KeyEvent.KEYCODE_STAR, 0)
+        longPressHardwareKey(KeyEvent.KEYCODE_0, 100)
+        longPressHardwareKey(KeyEvent.KEYCODE_0, 200)
+        assertEquals(T9CaseMode.CAPS_LOCK, inputLogic.keypadCaseMode)
+
+        pressHardwareKey(KeyEvent.KEYCODE_2, 300)
+        assertEquals("A", text)
+        pressHardwareKey(KeyEvent.KEYCODE_2, 400)
+        assertEquals("B", text)
+        runDelayedCallbacks()
+        assertEquals(T9CaseMode.CAPS_LOCK, inputLogic.keypadCaseMode)
+
+        pressHardwareKey(KeyEvent.KEYCODE_2, 500)
+        assertEquals("BA", text)
+        longPressHardwareKey(KeyEvent.KEYCODE_0, 600)
+        assertEquals(T9CaseMode.OFF, inputLogic.keypadCaseMode)
+        pressHardwareKey(KeyEvent.KEYCODE_2, 700)
+        assertEquals("BAa", text)
+    }
+
+    @Test fun t9PunctuationKeyCanEnterAt() {
+        setText("")
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }
+        setText("")
+        inputLogic.setKeypadCaseMode(T9CaseMode.OFF)
+        longPressHardwareKey(KeyEvent.KEYCODE_STAR, 0)
+
+        // The default cycle is .,?!@; locale-specific symbols are appended afterwards.
+        repeat(5) { index -> pressHardwareKey(KeyEvent.KEYCODE_1, (index + 1) * 100L) }
+        assertEquals("@", text)
+        assertEquals("@", composingText)
     }
 
     @Test fun delete() {
@@ -1011,6 +1111,28 @@ class InputLogicTest {
         assertEquals(cursor, connection.expectedSelectionStart)
         assertEquals(cursor, connection.expectedSelectionEnd)
         return cursor
+    }
+
+    private fun pressHardwareKey(keyCode: Int, eventTime: Long) {
+        val down = KeyEvent(0L, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0)
+        assertTrue(latinIME.onKeyDown(keyCode, down))
+        val up = KeyEvent(0L, eventTime + 1, KeyEvent.ACTION_UP, keyCode, 0)
+        assertTrue(latinIME.onKeyUp(keyCode, up))
+    }
+
+    private fun longPressHardwareKey(keyCode: Int, eventTime: Long) {
+        val down = KeyEvent(0L, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0)
+        assertTrue(latinIME.onKeyDown(keyCode, down))
+        assertTrue(latinIME.onKeyLongPress(keyCode, down))
+        val up = KeyEvent(0L, eventTime + 1, KeyEvent.ACTION_UP, keyCode, 0)
+        assertTrue(latinIME.onKeyUp(keyCode, up))
+    }
+
+    private fun runDelayedCallbacks() {
+        val callbacks = delayedMessages.mapNotNull { it.callback }
+        delayedMessages.clear()
+        assertTrue(callbacks.isNotEmpty())
+        callbacks.forEach { it.run() }
     }
 
     // just sets the text and starts input so connection it set up correctly

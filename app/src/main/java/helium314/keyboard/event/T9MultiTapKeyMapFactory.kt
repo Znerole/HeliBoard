@@ -42,8 +42,13 @@ object T9MultiTapKeyMapFactory {
 
     fun createKeyMap(context: Context, locales: List<Locale>): Map<Int, List<Int>> {
         val variants = mutableMapOf<Char, LinkedHashSet<Int>>()
+        val punctuation = linkedSetOf<Int>()
+        punctuation.addAll(T9MultiTapDecoder.DEFAULT_PUNCTUATION)
         locales.forEach { locale ->
             val infos = LocaleKeyboardInfos.getOrCreate(context, locale)
+            val punctuationPopupKeys = infos.getPriorityPopupKeys("punctuation").orEmpty() +
+                infos.getPopupKeys("punctuation").orEmpty()
+            punctuationPopupKeys.mapNotNull(::singlePunctuationCodePoint).forEach(punctuation::add)
             for (letter in 'a'..'z') {
                 val label = letter.toString()
                 val popupKeys = infos.getPriorityPopupKeys(label).orEmpty() +
@@ -57,9 +62,10 @@ object T9MultiTapKeyMapFactory {
         return T9MultiTapDecoder.DEFAULT_KEY_MAP.mapValues { (digit, candidates) ->
             val digitCodePoint = '0'.code + digit
             val letters = candidates.filter { it != digitCodePoint }
-            if (letters.isEmpty()) return@mapValues candidates
+            if (letters.isEmpty() && digit != 1) return@mapValues candidates
 
             val extended = LinkedHashSet<Int>()
+            if (digit == 1) extended.addAll(punctuation)
             extended.addAll(letters)
             letters.forEach { base ->
                 variants[base.toChar()]?.let { extended.addAll(it) }
@@ -67,6 +73,16 @@ object T9MultiTapKeyMapFactory {
             extended.add(digitCodePoint)
             extended.toList()
         }
+    }
+
+    private fun singlePunctuationCodePoint(value: String): Int? {
+        if (value.isEmpty() || value.startsWith("!")) return null
+        val normalized = value.removePrefix("\\")
+        if (normalized.isEmpty() || normalized.length > 2) return null
+        val codePoint = normalized.codePointAt(0)
+        if (Character.charCount(codePoint) != normalized.length || Character.isLetterOrDigit(codePoint))
+            return null
+        return codePoint
     }
 
     private fun singleLetterCodePoint(value: String): Int? {

@@ -61,12 +61,41 @@ class T9MultiTapDecoderTest {
     }
 
     @Test
-    fun singleCandidateKeysCanBeEnteredRepeatedly() {
-        val first = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_1, 0))
-        val second = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_1, 100))
-        assertEquals('1'.code, first.codePoint)
-        assertEquals('1'.code, second.codePoint)
+    fun digitOnlyKeyCanBeEnteredRepeatedly() {
+        val first = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_0, 0))
+        val second = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_0, 100))
+        assertEquals('0'.code, first.codePoint)
+        assertEquals('0'.code, second.codePoint)
         assertNull(second.nextEvent)
+    }
+
+    @Test
+    fun punctuationKeyCyclesThroughAllCandidatesWithDigitLast() {
+        val candidates = T9MultiTapDecoder.DEFAULT_KEY_MAP.getValue(1)
+        assertEquals('1'.code, candidates.last())
+        assertTrue('@'.code in candidates)
+
+        val first = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_1, 0))
+        assertEquals(candidates.first(), first.codePoint)
+        var event = first
+        for (index in 1 until candidates.size) {
+            event = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_1, index * 100L))
+            assertEquals(candidates[index], event.nextEvent?.codePoint)
+        }
+        val wrapped = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_1, candidates.size * 100L))
+        assertEquals(candidates.first(), wrapped.nextEvent?.codePoint)
+    }
+
+    @Test
+    fun keypadCaseModeSurvivesCandidateReplacement() {
+        decoder.caseMode = T9CaseMode.SHIFT
+        val first = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_2, 0))
+        assertEquals('A'.code, first.codePoint)
+
+        // The listener resets one-shot Shift when the composition finishes, not between taps.
+        decoder.caseMode = T9CaseMode.OFF
+        val second = decoder.decodeHardwareKey(key(KeyEvent.KEYCODE_2, 100))
+        assertEquals('B'.code, second.nextEvent?.codePoint)
     }
 
     @Test

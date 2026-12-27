@@ -41,6 +41,7 @@ import helium314.keyboard.keyboard.internal.KeyboardIconsSet;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.event.InputTransaction;
+import helium314.keyboard.event.T9CaseMode;
 import helium314.keyboard.event.T9InputMode;
 import helium314.keyboard.keyboard.KeyboardId;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
@@ -697,8 +698,13 @@ public class LatinIME extends InputMethodService implements
         final SettingsValues settingsValues = mSettings.getCurrent();
         if (!settingsValues.mEnableT9MultiTap || !settingsValues.mInputAttributes.mIsCharacterInput)
             return null;
-        return getString(mInputLogic.getKeypadInputMode() == T9InputMode.MULTI_TAP
+        final String modeLabel = getString(mInputLogic.getKeypadInputMode() == T9InputMode.MULTI_TAP
                 ? R.string.keypad_mode_multi_tap : R.string.keypad_mode_numeric);
+        final T9CaseMode caseMode = mInputLogic.getKeypadCaseMode();
+        if (caseMode == T9CaseMode.OFF) return modeLabel;
+        final int caseLabel = caseMode == T9CaseMode.SHIFT
+                ? R.string.keypad_case_shift : R.string.keypad_case_caps_lock;
+        return modeLabel + " " + getString(caseLabel);
     }
 
     public void updateKeypadModeIndicator() {
