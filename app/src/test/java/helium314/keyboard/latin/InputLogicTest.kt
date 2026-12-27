@@ -17,6 +17,7 @@ import helium314.keyboard.ShadowInputMethodService.Companion.selectionStart
 import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.event.Event
 import helium314.keyboard.event.T9CaseMode
+import helium314.keyboard.event.T9InputMode
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
@@ -138,6 +139,25 @@ class InputLogicTest {
         assertEquals("123", latinIME.getKeypadModeLabel())
         assertEquals("2", text)
         assertEquals("", composingText)
+    }
+
+    @Test fun t9ModePersistsAcrossInputSessions() {
+        setText("")
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }
+        setText("")
+        inputLogic.setKeypadInputMode(T9InputMode.NUMERIC)
+
+        longPressHardwareKey(KeyEvent.KEYCODE_STAR, 0)
+        assertEquals("MULTI", latinIME.getKeypadModeLabel())
+
+        setText("next field")
+        assertEquals("MULTI", latinIME.getKeypadModeLabel())
+
+        longPressHardwareKey(KeyEvent.KEYCODE_STAR, 100)
+        assertEquals("123", latinIME.getKeypadModeLabel())
+
+        setText("another field")
+        assertEquals("123", latinIME.getKeypadModeLabel())
     }
 
     @Test fun t9ShortStarInsertsLiteralStar() {
