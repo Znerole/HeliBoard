@@ -45,6 +45,8 @@ public final class InputAttributes {
      */
     final public boolean mDisableGestureFloatingPreviewText;
     final public boolean mIsGeneralTextInput;
+    /** Whether the field accepts text characters and supports numeric multi-tap input. */
+    final public boolean mIsCharacterInput;
     final public int mInputType;
     final private EditorInfo mEditorInfo;
     final private String mPackageNameForPrivateImeOptions;
@@ -56,6 +58,7 @@ public final class InputAttributes {
         mTargetApplicationPackageName = null != editorInfo ? editorInfo.packageName : null;
         mInputType = AppWorkarounds.INSTANCE.adjustInputType(null != editorInfo ? editorInfo.inputType : 0, mTargetApplicationPackageName);
         final int inputClass = mInputType & InputType.TYPE_MASK_CLASS;
+        mIsCharacterInput = inputClass == InputType.TYPE_CLASS_TEXT;
         mIsPasswordField = InputTypeUtils.isPasswordInputType(mInputType)
                 || InputTypeUtils.isVisiblePasswordInputType(mInputType);
         if (inputClass != InputType.TYPE_CLASS_TEXT) {

@@ -153,6 +153,72 @@ class InputLogicTest {
         assertEquals("123", latinIME.getKeypadModeLabel())
     }
 
+    @Test fun t9InputTypePolicy() {
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }
+        val textVariations = listOf(
+            InputType.TYPE_TEXT_VARIATION_NORMAL,
+            InputType.TYPE_TEXT_VARIATION_URI,
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_PHONETIC
+        )
+        textVariations.forEach { variation ->
+            val inputType = InputType.TYPE_CLASS_TEXT or variation
+            setInputType(inputType)
+            assertEquals(true, settingsValues.mInputAttributes.mIsCharacterInput, inputType.toString())
+            assertEquals(true, latinIME.getKeypadModeLabel() != null, inputType.toString())
+        }
+
+        val disabledTypes = listOf(
+            InputType.TYPE_NULL,
+            InputType.TYPE_CLASS_NUMBER,
+            InputType.TYPE_CLASS_PHONE,
+            InputType.TYPE_CLASS_DATETIME
+        )
+        disabledTypes.forEach { inputType ->
+            setInputType(inputType)
+            assertEquals(false, settingsValues.mInputAttributes.mIsCharacterInput, inputType.toString())
+            assertEquals(null, latinIME.getKeypadModeLabel(), inputType.toString())
+        }
+    }
+
+    @Test fun t9HardwareKeysInCharacterFields() {
+        val inputTypes = listOf(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        )
+        inputTypes.forEach { inputType ->
+            setInputType(inputType)
+            latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }
+            setText("")
+
+            fun press(keyCode: Int, eventTime: Long) {
+                val down = KeyEvent(0L, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0)
+                assertTrue(latinIME.onKeyDown(keyCode, down))
+                val up = KeyEvent(0L, eventTime + 1, KeyEvent.ACTION_UP, keyCode, 0)
+                assertTrue(latinIME.onKeyUp(keyCode, up))
+            }
+
+            fun longPressStar() {
+                val down = KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_STAR, 0)
+                assertTrue(latinIME.onKeyDown(KeyEvent.KEYCODE_STAR, down))
+                assertTrue(latinIME.onKeyLongPress(KeyEvent.KEYCODE_STAR, down))
+                val up = KeyEvent(0L, 1L, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_STAR, 0)
+                assertTrue(latinIME.onKeyUp(KeyEvent.KEYCODE_STAR, up))
+            }
+
+            longPressStar()
+            press(KeyEvent.KEYCODE_2, 100)
+            assertEquals("a", text)
+            assertEquals("a", composingText)
+            longPressStar()
+        }
+    }
+
     @Test fun t9CompositionLifecycle() {
         setText("")
         latinIME.prefs().edit { putBoolean(Settings.PREF_ENABLE_T9_MULTI_TAP, true) }

@@ -695,7 +695,7 @@ public class LatinIME extends InputMethodService implements
     @Nullable
     public String getKeypadModeLabel() {
         final SettingsValues settingsValues = mSettings.getCurrent();
-        if (!settingsValues.mEnableT9MultiTap || !settingsValues.mInputAttributes.mIsGeneralTextInput)
+        if (!settingsValues.mEnableT9MultiTap || !settingsValues.mInputAttributes.mIsCharacterInput)
             return null;
         return getString(mInputLogic.getKeypadInputMode() == T9InputMode.MULTI_TAP
                 ? R.string.keypad_mode_multi_tap : R.string.keypad_mode_numeric);

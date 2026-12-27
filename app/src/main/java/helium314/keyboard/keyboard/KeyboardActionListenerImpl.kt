@@ -138,7 +138,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             return true
         }
         val isT9Candidate = currentSettings.mEnableT9MultiTap &&
-            currentSettings.mInputAttributes.mIsGeneralTextInput &&
+            currentSettings.mInputAttributes.mIsCharacterInput &&
             inputLogic.keypadInputMode == T9InputMode.MULTI_TAP &&
             T9MultiTapDecoder.isT9KeyCode(keyEvent.keyCode)
         if (!isT9Candidate) {
@@ -381,13 +381,14 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         }
         val text = StringUtils.newSingleCodePointString(characterEvent.codePoint)
         connection.beginBatchEdit()
-        val success = try {
+        try {
             connection.setComposingText(text, 1)
         } finally {
             connection.endBatchEdit()
         }
-        t9CompositionActive = success
-        if (success) scheduleT9CompositionTimeout()
+        // T9 composition must also finish where suggestion consistency checks are unavailable.
+        t9CompositionActive = connection.isConnected()
+        if (t9CompositionActive) scheduleT9CompositionTimeout()
     }
 
     private fun finishT9Composition() {
@@ -546,7 +547,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     private fun isKeypadInputEnabled(settingsValues: SettingsValues): Boolean =
-        settingsValues.mEnableT9MultiTap && settingsValues.mInputAttributes.mIsGeneralTextInput
+        settingsValues.mEnableT9MultiTap && settingsValues.mInputAttributes.mIsCharacterInput
 
     private fun getT9MultiTapDecoder(deviceId: Int): T9MultiTapDecoder {
         val locales = T9MultiTapKeyMapFactory.getConfiguredLocales(
