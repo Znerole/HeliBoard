@@ -16,6 +16,7 @@ import helium314.keyboard.event.HardwareEventDecoder
 import helium314.keyboard.event.HardwareKeyboardEventDecoder
 import helium314.keyboard.event.T9InputMode
 import helium314.keyboard.event.T9MultiTapDecoder
+import helium314.keyboard.event.T9MultiTapKeyMapFactory
 import helium314.keyboard.keyboard.internal.LayoutDirective
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
@@ -47,6 +48,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     // If it turns out we need several, it will get grown seamlessly.
     private val hardwareEventDecoders: SparseArray<HardwareEventDecoder> = SparseArray(1)
     private val t9MultiTapDecoders: SparseArray<T9MultiTapDecoder> = SparseArray(1)
+    private var t9MultiTapLocaleKey: List<String>? = null
+    private var t9MultiTapKeyMap: Map<Int, List<Int>> = T9MultiTapDecoder.DEFAULT_KEY_MAP
     private val t9PressedKeys = mutableSetOf<Long>()
     private var t9CompositionActive = false
     private val t9TimeoutRunnable = Runnable { finishT9Composition() }
@@ -545,8 +548,18 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         settingsValues.mEnableT9MultiTap && settingsValues.mInputAttributes.mIsGeneralTextInput
 
     private fun getT9MultiTapDecoder(deviceId: Int): T9MultiTapDecoder {
+        val locales = T9MultiTapKeyMapFactory.getConfiguredLocales(
+            settings.current.mLocale, settings.current.mSecondaryLocales
+        )
+        val localeKey = locales.map { it.toLanguageTag() }
+        if (localeKey != t9MultiTapLocaleKey) {
+            finishT9Composition()
+            resetT9DecoderState()
+            t9MultiTapKeyMap = T9MultiTapKeyMapFactory.createKeyMap(latinIME, locales)
+            t9MultiTapLocaleKey = localeKey
+        }
         t9MultiTapDecoders.get(deviceId)?.let { return it }
-        return T9MultiTapDecoder().also { t9MultiTapDecoders.put(deviceId, it) }
+        return T9MultiTapDecoder(t9MultiTapKeyMap).also { t9MultiTapDecoders.put(deviceId, it) }
     }
 
     private fun keyIdentifier(keyEvent: KeyEvent): Long =
